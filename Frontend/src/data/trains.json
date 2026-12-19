@@ -1,0 +1,48 @@
+
+[
+  {
+    "number": "12301",
+    "name": "Howrah Rajdhani Express",
+    "from": "New Delhi",
+    "to": "Howrah",
+    "scheduledArrival": "17:00",
+    "scheduledDeparture": null,
+    "delay": 35,
+    "lastUpdatedMinutes": 5,
+    "isDemo": true
+  },
+  {
+    "number": "14217",
+    "name": "Unchahar Express",
+    "from": "Prayagraj",
+    "to": "Chandigarh",
+    "scheduledArrival": null,
+    "scheduledDeparture": "18:00",
+    "delay": 0,
+    "lastUpdatedMinutes": 4,
+    "isDemo": true
+  },
+  {
+    "number": "12004",
+    "name": "Shatabdi Express",
+    "from": "Lucknow",
+    "to": "New Delhi",
+    "scheduledArrival": null,
+    "scheduledDeparture": "19:30",
+    "delay": 0,
+    "lastUpdatedMinutes": 3,
+    "isDemo": true
+  },
+  {
+    "number": "12417",
+    "name": "Prayagraj Express",
+    "from": "Prayagraj",
+    "to": "New Delhi",
+    "scheduledArrival": null,
+    "scheduledDeparture": "20:15",
+    "delay": 0,
+    "lastUpdatedMinutes": 2,
+    "isDemo": true
+  }
+]
+

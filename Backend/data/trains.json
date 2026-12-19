@@ -1,0 +1,27 @@
+
+{
+  "trains": [
+    {
+      "train_number": "12301",
+      "train_name": "Rajdhani Express",
+      "from_station": "New Delhi",
+      "to_station": "Howrah",
+      "scheduled_arrival": "2026-12-18T17:00:00+05:30",
+      "scheduled_departure": "2026-12-18T16:50:00+05:30",
+      "delay_minutes": 35,
+      "last_updated": "2026-12-18T16:30:00+05:30",
+      "platform": "5"
+    },
+    {
+      "train_number": "14217",
+      "train_name": "Unchahar Express",
+      "from_station": "Prayagraj",
+      "to_station": "Chandigarh",
+      "scheduled_arrival": "2026-12-18T22:00:00+05:30",
+      "scheduled_departure": "2026-12-18T18:00:00+05:30",
+      "delay_minutes": 0,
+      "last_updated": "2026-12-18T16:35:00+05:30",
+      "platform": "2"
+    }
+  ]
+}

@@ -1,0 +1,116 @@
+
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+
+Description: Fog Mode - Smart Train Connection Monitoring System
+
+Parameters:
+  FogModeApiKey:
+    Type: String
+    NoEcho: true
+    MinLength: 20
+    Description: API authentication key
+
+  SesSenderEmail:
+    Type: String
+    Description: Verified SES sender email address
+
+Globals:
+  Function:
+    Runtime: python3.13
+    Timeout: 20
+    MemorySize: 256
+    Environment:
+      Variables:
+        TRIPS_TABLE: !Ref TripsTable
+        SNS_TOPIC_ARN: !Ref FogModeAlerts
+        FOG_MODE_API_KEY: !Ref FogModeApiKey
+        SES_SENDER_EMAIL: !Ref SesSenderEmail
+        UPDATE_STALE_AFTER_MINUTES: "15"
+
+Resources:
+
+  TripsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: FogModeTrips
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: trip_id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: trip_id
+          KeyType: HASH
+
+  FogModeAlerts:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: FogModeAlerts
+
+  FogModeApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: .
+      Handler: app.aws.api.lambda_handler
+
+      FunctionUrlConfig:
+        AuthType: NONE
+        Cors:
+          AllowOrigins:
+            - http://localhost:5173
+          AllowMethods:
+            - GET
+            - POST
+          AllowHeaders:
+            - content-type
+            - x-api-key
+
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref TripsTable
+
+        - Statement:
+            - Effect: Allow
+              Action:
+                - ses:SendEmail
+              Resource:
+                - !Sub arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/${SesSenderEmail}
+
+  MonitorTripsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: .
+      Handler: app.aws.monitor.lambda_handler
+      Timeout: 60
+
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref TripsTable
+
+        - Statement:
+            - Effect: Allow
+              Action:
+                - ses:SendEmail
+              Resource:
+                - !Sub arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/${SesSenderEmail}
+
+      Events:
+        MonitorSchedule:
+          Type: Schedule
+          Properties:
+            Schedule: rate(1 minute)
+            Enabled: true
+
+Outputs:
+
+  ApiUrl:
+    Description: Fog Mode Lambda Function URL
+    Value: !GetAtt FogModeApiFunctionUrl.FunctionUrl
+
+  TripsTableName:
+    Description: DynamoDB Trips Table
+    Value: !Ref TripsTable
+
+  AlertsTopicArn:
+    Description: Fog Mode SNS Topic
+    Value: !Ref FogModeAlerts
