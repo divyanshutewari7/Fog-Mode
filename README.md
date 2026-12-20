@@ -1,61 +1,30 @@
-<<<<<<< HEAD
+# Fog Mode – Smart Train Connection Risk Monitoring System
 
+### Know whether you'll make your next train, even when updates are delayed.
 
-## Run the connected local demo
-
-Open two terminals from the project root.
-
-**Terminal 1 — Python API gateway**
-```powershell
-cd Backend
-py -m venv .venv
-.\\.venv\\Scripts\\Activate.ps1
-py -m pip install -r requirements.txt
-py -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
-```
-
-**Terminal 2 — React frontend**
-```powershell
-=======
-# Fog-Mode
-Smart Train Connection Risk Monitoring System
-#  Fog Mode
-### Smart Train Connection Risk Monitoring System
-
-**Know whether you'll make your next train — even when the updates are outdated.**
-
-Fog Mode is a smart train connection monitoring system designed to help passengers manage connecting train journeys. Instead of simply showing train delays, Fog Mode evaluates whether a passenger is likely to catch their next connecting train.
+Fog Mode is a smart train connection monitoring system designed to help passengers understand whether they can catch their connecting train when their first train gets delayed.
 
 ## Problem Statement
 
 Passengers travelling through multiple trains often face uncertainty when their first train gets delayed.
 
-Existing railway tracking applications primarily focus on displaying train status and delays. They don't necessarily answer the most important question:
+Most railway applications show train delays, but passengers still need to figure out whether they will make their next connection.
 
-**"Will I make my connecting train?"**
-
-This becomes even more challenging when train updates are delayed or outdated.
+This creates confusion, stress, and difficulty in making timely travel decisions.
 
 ## Our Solution
 
-Fog Mode analyses connecting train journeys and estimates the risk of missing the next train by considering:
+Fog Mode analyzes connecting train journeys and estimates the risk of missing the next train.
 
-- First train's arrival delay.
-- Second train's scheduled departure.
-- Available platform transfer time.
-- Time remaining between connections.
-- Freshness of the latest train updates.
+Users enter their first train, second train, interchange station, and available transfer time. The system evaluates the connection and provides a risk level, explanation, and recommendation.
 
-The system aims to notify passengers when their connection becomes risky and help them explore alternative travel options.
+## Key Features
 
-##  Key Features
-
-- **Connection Risk Analysis:** Estimates the likelihood of missing a connecting train.
-- **Delay Monitoring:** Tracks delays affecting the first train.
-- **Update Freshness:** Considers how recent the available train information is.
-- **Transfer Time Analysis:** Accounts for the time required to change platforms.
-- **Alternative Train Suggestions:** Helps users explore other possible connections.
-- **Smart Notifications:** Planned alerts when connection risk increases.
+- **Connection Risk Analysis:** Estimates the risk of missing a connecting train.
+- **Risk Monitoring:** Periodically checks journeys for changes in risk.
+- **Smart Notifications:** Sends email alerts when the risk level changes.
+- **Travel Recommendations:** Provides guidance based on the estimated connection risk.
+- **Demo Scenarios:** Demonstrates how the system responds to different possible travel situations.
 
 ## Technology Stack
 
@@ -64,47 +33,51 @@ The system aims to notify passengers when their connection becomes risky and hel
 | React.js | User interface |
 | Vite | Frontend development |
 | Python | Backend logic |
-| AWS Lambda | Serverless processing |
-| Amazon API Gateway | API management |
-| Amazon DynamoDB | Data storage |
-| Amazon EventBridge Scheduler | Scheduled monitoring |
-| Amazon SNS | Notifications |
-| AWS Amplify | Frontend hosting |
-| AWS CloudWatch | Monitoring and logs |
+| FastAPI | Local API |
+| AWS Lambda | Serverless backend processing |
+| Amazon DynamoDB | Cloud data storage |
+| Amazon EventBridge | Scheduled monitoring |
+| Amazon SES | Email notifications |
+| AWS SAM CLI | Serverless application build and deployment |
 
-*The AWS components represent the planned architecture; integration status will be updated as development progresses.*
-
-##  Project Architecture
+## Project Architecture
 
 ```text
-User
-  |
-  v
+Passenger
+    |
+    v
 React Application
-  |
-  v
-Amazon API Gateway
-  |
-  v
-AWS Lambda (Python)
-  |
-  +---- Train Data
-  |
-  +---- Connection Risk Engine
-  |
-  +---- Amazon DynamoDB
-  |
-  +---- EventBridge Scheduler
-  |
-  +---- Amazon SNS Notifications
+    |
+    v
+Backend API
+    |
+    v
+Connection Risk Engine
+    |
+    +---- Train Data
+    |
+    +---- Risk Analysis
+    |
+    +---- Monitoring
+    |
+    +---- Notifications
+
+AWS Architecture:
+AWS Lambda
+    |
+    +---- Amazon DynamoDB
+    |
+    +---- Amazon EventBridge
+    |
+    +---- Amazon SES
 ```
 
-##  Getting Started
+## Getting Started
 
 ### Prerequisites
 
-- Node.js and npm
 - Python 3
+- Node.js and npm
 - Git
 
 ### Clone the Repository
@@ -114,80 +87,68 @@ git clone YOUR_REPOSITORY_URL
 cd Fog-Mode
 ```
 
+### Run the Backend
+
+Open Terminal 1:
+
+```powershell
+cd Backend
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+py -m pip install -r requirements.txt
+py -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```
+
 ### Run the Frontend
 
-```bash
->>>>>>> origin/main
+Open Terminal 2 from the project root:
+
+```powershell
 cd Frontend
 npm install
 npm run dev
 ```
 
-<<<<<<< HEAD
-Open `http://localhost:5173`. The frontend calls the backend at `http://127.0.0.1:8000`.
-API documentation is available at `http://127.0.0.1:8000/docs`.
-
-### Demo risk scenarios
-- **Safe:** 20-minute delay with a 35-minute connection buffer.
-- **At risk:** 45-minute delay with only 5 minutes spare.
-- **Likely to miss:** 70-minute delay and a suggested alternative train.
-- **Not sure:** train update is 95 minutes old, so the result is marked uncertain.
-
-Select an automatic check interval (1–60 minutes) in the journey form. The backend scheduler performs checks at that interval; the dashboard refreshes its displayed result on the same interval. The **Check now** control runs an immediate manual check.
-
-The local backend uses synthetic demo train information and in-memory trip storage. It is intended for local development and demonstrations, not actual railway travel decisions. Restarting the backend clears saved trips. The AWS SAM template remains a separate deployment path; production deployment requires configuring the AWS resources and per-trip scheduling/notification delivery.
-=======
 Open the local URL displayed in your terminal.
 
-## Project Structure
+Backend API documentation:
 
-```text
-Fog-Mode/
-│
-├── Frontend/
-│   ├── src/
-│   │   ├── components/
-│   │   ├── pages/
-│   │   ├── Services/
-│   │   ├── data/
-│   │   └── styles/
-│   ├── index.html
-│   └── package.json
-│
-├── Backend/
-├── AWS/
-├── docs/
-├── .gitignore
-└── README.md
-```
+`http://127.0.0.1:8000/docs`
 
-*The structure will evolve as the team integrates the backend and AWS services.*
+## Demo Scenarios
 
-##  Current Development Status
+Fog Mode includes predefined sample scenarios to demonstrate how the system responds under different travel conditions.
 
-Fog Mode is currently under active development as a hackathon project.
+- **Safe:** A connection with sufficient transfer time.
+- **At Risk:** A delayed first train with very little transfer time remaining.
+- **Likely to Miss:** A situation where the delay makes the connection difficult.
+- **Uncertain:** A situation where train information is outdated.
 
-- Frontend prototype: In development.
-- Train information: Demo data currently used.
-- Connection risk engine: Under development.
-- Real-time railway data integration: Pending.
-- AWS integration: Planned.
-- Notification system: Planned.
+These scenarios use sample data. They are designed to demonstrate system behaviour and do not represent live railway journeys or real-time train information.
 
-**Note:** Demo train information and risk estimates should not be treated as actual railway schedules or guaranteed travel advice.
+## Current Development Status
 
-##  Team Night Coders
+Fog Mode is an ongoing hackathon project.
 
-Built by **Team Night Coders** for Hack Winters.
+- React-based user interface.
+- Local Python backend.
+- Train connection risk analysis.
+- AWS serverless architecture prepared.
+- Real-time railway data integration is pending.
+- AWS cloud deployment and live notification delivery are not yet fully verified.
+
+## Team Nightcoders
+
+- **Team Leader:** Divyanshu Tewari
+- **Team Members:** Mahima Bisht and Anjani Joshi
 
 ## Future Scope
 
-- Integration with reliable real-time railway data sources.
-- More accurate platform transfer time estimation.
-- Improved risk prediction using historical delay patterns.
-- Automated connection monitoring.
-- Email and mobile notifications.
-- Scalable AWS-based deployment.
+- Integration with reliable real-time railway data.
+- Improved connection risk prediction.
+- Better platform transfer time estimation.
+- More advanced monitoring and notifications.
+- Scalable cloud deployment.
 
 ## License
 
@@ -195,5 +156,4 @@ This project is licensed under the MIT License. See the `LICENSE` file for detai
 
 ---
 
-**Fog Mode — Don't just track your train. Protect your connection.**
->>>>>>> origin/main
+**Fog Mode – Don't just track your train. Protect your connection.**
