@@ -1,40 +1,68 @@
-import { useEffect, useState } from "react";
-import { TrainFront, MapPin, Calendar, Clock, RefreshCw } from "lucide-react";
+
+import { useEffect, useState, useCallback } from "react";
+
+import {
+  TrainFront,
+  MapPin,
+  Calendar,
+  Clock,
+  RefreshCw
+} from "lucide-react";
+
+import AlternateTrains from "../components/AlternateTrains";
+
+const API_BASE =
+  import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000";
+
 
 function MyTrip() {
+
   const [trips, setTrips] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const fetchTrips = async () => {
+  const fetchTrips = useCallback(async () => {
+
     try {
       setLoading(true);
       setError("");
 
-      const API_URL =
-        import.meta.env.VITE_API_URL || "http://localhost:5000";
-
-      const response = await fetch(`${API_URL}/api/trips`);
-
-      if (!response.ok) {
-        throw new Error("Failed to fetch saved journeys");
-      }
+      const response = await fetch(`${API_BASE}/api/trips`);
 
       const data = await response.json();
 
-      setTrips(Array.isArray(data) ? data : data.trips || []);
+      if (!response.ok) {
+        throw new Error(
+          data.detail || data.error || "Failed to fetch saved journeys"
+        );
+      }
+
+      const tripList = Array.isArray(data)
+        ? data
+        : data.trips || [];
+
+      setTrips(tripList);
+
     } catch (err) {
+
       setError(err.message || "Something went wrong");
+
     } finally {
+
       setLoading(false);
+
     }
-  };
+
+  }, []);
+
 
   useEffect(() => {
     fetchTrips();
-  }, []);
+  }, [fetchTrips]);
+
 
   return (
+
     <section className="panel empty-page">
 
       <div className="heading-icon">
@@ -45,73 +73,136 @@ function MyTrip() {
 
       <p>Your saved train connections and journeys.</p>
 
+
       {loading && (
         <p>Loading your journeys...</p>
       )}
 
+
       {error && (
+
         <div>
-          <p style={{ color: "red" }}>{error}</p>
+
+          <p style={{ color: "red" }}>
+            {error}
+          </p>
+
           <button onClick={fetchTrips}>
-            <RefreshCw size={15} /> Retry
+            <RefreshCw size={15} />
+            Retry
           </button>
+
         </div>
+
       )}
 
+
       {!loading && !error && trips.length === 0 && (
+
         <div className="journey-empty">
+
           <TrainFront size={40} />
+
           <h3>No Saved Journeys</h3>
+
           <p>
             You haven't saved any train connections yet.
             Your saved journeys will appear here.
           </p>
+
         </div>
+
       )}
 
+
       {!loading && !error && trips.length > 0 && (
+
         <div className="journey-list">
 
-          {trips.map((trip, index) => (
-            <div className="journey-card" key={trip._id || trip.id || index}>
+          {trips.map((trip, index) => {
 
-              <h3>
-                {trip.trainName || trip.train_name || "Train Journey"}
-              </h3>
+            const analysis =
+              trip.latest_analysis ||
+              trip.connection_analysis ||
+              {};
 
-              <p>
-                Train No: {trip.trainNumber || trip.train_number || "N/A"}
-              </p>
+            const alternatives =
+              analysis.alternative_trains ||
+              trip.alternative_trains ||
+              [];
 
-              <div>
-                <MapPin size={16} />
-                {trip.source || trip.from || "N/A"}
-                {" → "}
-                {trip.destination || trip.to || "N/A"}
+            const risk =
+              analysis.risk_level ||
+              trip.last_risk ||
+              "Not checked";
+
+            return (
+
+              <div
+                className="journey-card"
+                key={trip.id || trip.trip_id || index}
+              >
+
+                <h3>
+                  {trip.first_train} → {trip.second_train}
+                </h3>
+
+
+                <p>
+                  <MapPin size={16} />
+                  Interchange: {trip.interchange_station || "N/A"}
+                </p>
+
+
+                <p>
+                  <Clock size={16} />
+                  Transfer time: {trip.transfer_minutes ?? "N/A"} minutes
+                </p>
+
+
+                <p>
+                  <Calendar size={16} />
+
+                  {trip.created_at
+                    ? new Date(trip.created_at).toLocaleString()
+                    : "Date not available"}
+                </p>
+
+
+                <p>
+                  Connection Risk:{" "}
+                  <strong>{risk}</strong>
+                </p>
+
+
+                <p>
+                  Status:{" "}
+                  <strong>
+                    {trip.status === "ACTIVE"
+                      ? "Monitoring Active"
+                      : "Inactive"}
+                  </strong>
+                </p>
+
+
+                <AlternateTrains
+                  trains={alternatives}
+                />
+
               </div>
 
-              <p>
-                <Calendar size={16} />
-                {" "}
-                {trip.date
-                  ? new Date(trip.date).toLocaleDateString()
-                  : "Date not available"}
-              </p>
+            );
 
-              <p>
-                <Clock size={16} />
-                {" "}
-                {trip.departure || trip.departureTime || "Time not available"}
-              </p>
-
-            </div>
-          ))}
+          })}
 
         </div>
+
       )}
 
     </section>
+
   );
+
 }
 
 export default MyTrip;

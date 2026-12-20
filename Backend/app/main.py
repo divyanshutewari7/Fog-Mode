@@ -26,7 +26,8 @@ from app.database import (
 
 from app.train_data import (
     get_train_data,
-    validate_connection
+    validate_connection,
+    find_alternative_trains
 )
 
 from app.risk import calculate_risk
@@ -41,10 +42,8 @@ monitor_task = None
 async def lifespan(app: FastAPI):
     global monitor_task
 
-    # Initialize database before starting the application.
     initialize_database()
 
-    # Start background monitoring.
     monitor_task = asyncio.create_task(
         monitoring_loop(),
         name="fog-mode-monitor"
@@ -56,16 +55,13 @@ async def lifespan(app: FastAPI):
         yield
 
     finally:
-        # Stop background monitoring during shutdown.
         if monitor_task and not monitor_task.done():
             monitor_task.cancel()
 
             try:
                 await monitor_task
-
             except asyncio.CancelledError:
                 pass
-
             except Exception as error:
                 print(f"Monitoring shutdown error: {error}")
 
@@ -81,22 +77,19 @@ app = FastAPI(
 )
 
 
-# CORS configuration for local frontend development.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
         "http://localhost:5173",
-        "http://127.0.0.1:5173"
+        "http://127.0.0.1:5173",
+        "http://localhost:5174",
+        "http://127.0.0.1:5174"
     ],
-    allow_credentials=True,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"]
 )
 
-
-# --------------------------------------------------
-# HOME
-# --------------------------------------------------
 
 @app.get("/")
 def home():
@@ -106,10 +99,6 @@ def home():
         "version": "2.0.0"
     }
 
-
-# --------------------------------------------------
-# HEALTH CHECK
-# --------------------------------------------------
 
 @app.get("/api/health")
 def health():
@@ -137,15 +126,10 @@ def database_health():
         )
 
 
-# --------------------------------------------------
-# CREATE TRIP
-# --------------------------------------------------
-
 @app.post("/api/trips")
 @app.post("/api/trips/create")
 def create_trip(payload: TripCreate):
 
-    # Validate train connection.
     connection = validate_connection(
         payload.first_train,
         payload.second_train,
@@ -159,7 +143,6 @@ def create_trip(payload: TripCreate):
         )
 
     trip_id = str(uuid.uuid4())
-
     now = datetime.now(timezone.utc).isoformat()
 
     trip = {
@@ -172,24 +155,32 @@ def create_trip(payload: TripCreate):
         "created_at": now
     }
 
-    # Save trip to SQLite.
     save_trip(trip)
 
-    # Retrieve demo train information.
     first_train = get_train_data(payload.first_train)
     second_train = get_train_data(payload.second_train)
 
-    # Calculate initial connection risk.
     analysis = calculate_risk(
         first_train=first_train,
         second_train=second_train,
         transfer_minutes=payload.transfer_minutes
     )
 
-    # Save initial analysis.
-    update_analysis(trip_id, analysis)
+    alternatives = []
 
-    # Create initial notification.
+    if analysis["risk_level"] in ("MEDIUM", "HIGH", "MISSED"):
+        alternatives = find_alternative_trains(
+            interchange_station=payload.interchange_station,
+            destination=second_train.get("destination"),
+            exclude_train_numbers=[
+                payload.first_train,
+                payload.second_train
+            ]
+        )
+
+    analysis["alternative_trains"] = alternatives
+
+    update_analysis(trip_id, analysis)
     create_notification(trip_id, analysis)
 
     return {
@@ -200,13 +191,10 @@ def create_trip(payload: TripCreate):
         },
         "first_train": first_train,
         "second_train": second_train,
-        "connection_analysis": analysis
+        "connection_analysis": analysis,
+        "alternative_trains": alternatives
     }
 
-
-# --------------------------------------------------
-# GET ALL TRIPS
-# --------------------------------------------------
 
 @app.get("/api/trips")
 def list_trips():
@@ -215,13 +203,8 @@ def list_trips():
     }
 
 
-# --------------------------------------------------
-# GET SINGLE TRIP
-# --------------------------------------------------
-
 @app.get("/api/trips/{trip_id}")
 def trip_details(trip_id: str):
-
     trip = get_trip(trip_id)
 
     if not trip:
@@ -235,13 +218,8 @@ def trip_details(trip_id: str):
     }
 
 
-# --------------------------------------------------
-# MANUAL TRIP CHECK
-# --------------------------------------------------
-
 @app.post("/api/trips/{trip_id}/check")
 def manually_check_trip(trip_id: str):
-
     result = check_trip(trip_id)
 
     if not result:
@@ -261,13 +239,8 @@ def manually_check_trip(trip_id: str):
     return result
 
 
-# --------------------------------------------------
-# GET TRIP STATUS
-# --------------------------------------------------
-
 @app.get("/api/trips/{trip_id}/status")
 def get_trip_status(trip_id: str):
-
     trip = get_trip(trip_id)
 
     if not trip:
@@ -276,16 +249,15 @@ def get_trip_status(trip_id: str):
             detail="Trip not found"
         )
 
+    analysis = trip["latest_analysis"] or {}
+
     return {
         "trip_id": trip_id,
         "status": trip["status"],
-        "analysis": trip["latest_analysis"]
+        "analysis": analysis,
+        "alternative_trains": analysis.get("alternative_trains", [])
     }
 
-
-# --------------------------------------------------
-# GET NOTIFICATIONS
-# --------------------------------------------------
 
 @app.get("/api/notifications")
 def list_notifications():
@@ -294,13 +266,8 @@ def list_notifications():
     }
 
 
-# --------------------------------------------------
-# DELETE TRIP
-# --------------------------------------------------
-
 @app.delete("/api/trips/{trip_id}")
 def remove_trip(trip_id: str):
-
     deleted = delete_trip(trip_id)
 
     if not deleted:

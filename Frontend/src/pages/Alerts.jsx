@@ -1,5 +1,5 @@
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import {
   Bell,
   AlertTriangle,
@@ -11,38 +11,60 @@ import {
   RefreshCw
 } from "lucide-react";
 
+const API_BASE =
+  import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000";
+
 function Alerts() {
   const [alerts, setAlerts] = useState([]);
   const [filter, setFilter] = useState("all");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  // Fetch alerts from backend
-  const fetchAlerts = async () => {
+  const fetchAlerts = useCallback(async () => {
     setLoading(true);
     setError("");
 
     try {
-      const response = await fetch("http://localhost:5000/api/alerts");
-
-      if (!response.ok) {
-        throw new Error("Failed to fetch alerts");
-      }
+      const response = await fetch(
+        `${API_BASE}/api/notifications`
+      );
 
       const data = await response.json();
-      setAlerts(Array.isArray(data) ? data : data.alerts || []);
+
+      if (!response.ok) {
+        throw new Error(data.error || "Failed to fetch alerts");
+      }
+
+      const notifications = Array.isArray(data)
+        ? data
+        : data.notifications || [];
+
+      setAlerts(
+        notifications.map((alert, index) => ({
+          ...alert,
+          id: `${alert.trip_id || "trip"}-${alert.created_at || index}-${index}`,
+          title: `Connection Risk: ${alert.risk_level || "UPDATE"}`,
+          type:
+            alert.risk_level === "HIGH" ||
+            alert.risk_level === "MISSED"
+              ? "danger"
+              : alert.risk_level === "MEDIUM"
+              ? "warning"
+              : "info",
+          read: false
+        }))
+      );
     } catch (err) {
-      setError(err.message);
+      setError(err.message || "Something went wrong");
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchAlerts();
-  }, []);
+  }, [fetchAlerts]);
 
-  // Mark alert as read
   const markAsRead = (id) => {
     setAlerts((prev) =>
       prev.map((alert) =>
@@ -51,14 +73,12 @@ function Alerts() {
     );
   };
 
-  // Mark all alerts as read
   const markAllRead = () => {
     setAlerts((prev) =>
       prev.map((alert) => ({ ...alert, read: true }))
     );
   };
 
-  // Delete alert
   const deleteAlert = (id) => {
     setAlerts((prev) =>
       prev.filter((alert) => alert.id !== id)
@@ -76,17 +96,13 @@ function Alerts() {
   });
 
   const getIcon = (type) => {
-    switch (type?.toLowerCase()) {
+    switch (type) {
       case "danger":
-      case "error":
         return <AlertTriangle size={22} />;
-
       case "warning":
         return <AlertTriangle size={22} />;
-
       case "success":
         return <CheckCircle size={22} />;
-
       default:
         return <Info size={22} />;
     }
@@ -94,7 +110,6 @@ function Alerts() {
 
   return (
     <section className="panel alerts-page">
-
       <div className="alerts-header">
         <div>
           <h2>
@@ -153,7 +168,7 @@ function Alerts() {
         <div className="alerts-list">
           {filteredAlerts.map((alert) => (
             <div
-              className={`alert-card ${alert.read ? "read" : "unread"} ${alert.type || "info"}`}
+              className={`alert-card ${alert.read ? "read" : "unread"} ${alert.type}`}
               key={alert.id}
             >
               <div className="alert-icon">
@@ -161,16 +176,18 @@ function Alerts() {
               </div>
 
               <div className="alert-content">
-                <h3>{alert.title || "Travel Update"}</h3>
+                <h3>{alert.title}</h3>
+
+                <p>{alert.message || "Connection status updated."}</p>
 
                 <p>
-                  {alert.message || alert.description}
+                  Trip ID: {alert.trip_id || "N/A"}
                 </p>
 
                 <span className="alert-time">
                   <Clock size={14} />
-                  {alert.createdAt
-                    ? new Date(alert.createdAt).toLocaleString()
+                  {alert.created_at
+                    ? new Date(alert.created_at).toLocaleString()
                     : "Recently"}
                 </span>
               </div>
@@ -196,10 +213,8 @@ function Alerts() {
           ))}
         </div>
       )}
-
     </section>
   );
 }
 
 export default Alerts;
-

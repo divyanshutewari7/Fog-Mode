@@ -7,7 +7,12 @@ from app.database import (
     get_trip,
     update_analysis
 )
-from app.train_data import get_train_data
+
+from app.train_data import (
+    get_train_data,
+    find_alternative_trains
+)
+
 from app.risk import calculate_risk
 from app.notify import create_notification
 
@@ -39,19 +44,36 @@ def check_trip(trip_id):
         stale_after_minutes=STALE_AFTER
     )
 
+    level = analysis["risk_level"]
+
+    alternatives = []
+
+    if level in ("MEDIUM", "HIGH", "MISSED"):
+        alternatives = find_alternative_trains(
+            interchange_station=trip["interchange_station"],
+            destination=second_train.get("destination"),
+            exclude_train_numbers=[
+                trip["first_train"],
+                trip["second_train"]
+            ]
+        )
+
+    analysis["alternative_trains"] = alternatives
+
     previous = trip.get("latest_analysis") or {}
     previous_risk = previous.get("risk_level")
 
     update_analysis(trip_id, analysis)
 
-    if previous_risk != analysis["risk_level"]:
+    if previous_risk != level:
         create_notification(trip_id, analysis)
 
     return {
         "trip_id": trip_id,
         "first_train": first_train,
         "second_train": second_train,
-        "connection_analysis": analysis
+        "connection_analysis": analysis,
+        "alternative_trains": alternatives
     }
 
 

@@ -1,17 +1,9 @@
 
 import { TrainFront, ArrowUpRight } from "lucide-react";
 
-function AlternateTrains({
-  trains = [],
-  onSelectTrain
-}) {
-  const getDeparture = (train) => {
-    return (
-      train.departure ||
-      train.scheduledDeparture ||
-      "N/A"
-    );
-  };
+function AlternateTrains({ trains = [], onSelectTrain }) {
+
+  const alternatives = Array.isArray(trains) ? trains : [];
 
   return (
     <section className="panel">
@@ -23,19 +15,19 @@ function AlternateTrains({
         </div>
 
         <span className="view-all">
-          {trains.length} OPTIONS
+          {alternatives.length} OPTIONS
         </span>
       </div>
 
-      {trains.length === 0 ? (
+      {alternatives.length === 0 ? (
         <p className="data-note">
-          Alternative trains will appear here after
-          checking your journey.
+          No matching demo alternatives found for this connection.
         </p>
       ) : (
         <div className="alternative-list">
 
-          {trains.map((train, index) => (
+          {alternatives.map((train, index) => (
+
             <div
               className="alternative-row"
               key={train.number || train.trainNumber || index}
@@ -56,7 +48,9 @@ function AlternateTrains({
               </div>
 
               <div className="alt-time">
-                <strong>{getDeparture(train)}</strong>
+                <strong>
+                  {train.departure || train.scheduledDeparture || "N/A"}
+                </strong>
 
                 <span>Departure</span>
               </div>
@@ -70,15 +64,17 @@ function AlternateTrains({
                   <ArrowUpRight size={17} />
                 </button>
               )}
+
             </div>
+
           ))}
 
         </div>
       )}
 
       <p className="data-note">
-        Train schedules and availability should be
-        verified using reliable railway data.
+        These are illustrative demo options, not confirmed railway
+        schedules or live availability. Verify before travelling.
       </p>
 
     </section>

@@ -10,7 +10,7 @@ def _result(
     transfer_minutes=None,
     oldest_update_age_minutes=None,
     message="",
-    recommendation="",
+    recommendation=""
 ):
     return {
         "risk_level": risk_level,
@@ -20,7 +20,8 @@ def _result(
         "oldest_update_age_minutes": oldest_update_age_minutes,
         "message": message,
         "recommendation": recommendation,
-        "calculation_type": "SIMPLIFIED_DEMO_ESTIMATE",
+        "alternative_trains": [],
+        "calculation_type": "SIMPLIFIED_DEMO_ESTIMATE"
     }
 
 
@@ -30,7 +31,6 @@ def _parse_timestamp(value):
 
     parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
 
-    # Treat timestamps without timezone information as UTC.
     if parsed.tzinfo is None:
         parsed = parsed.replace(tzinfo=timezone.utc)
 
@@ -41,16 +41,15 @@ def calculate_risk(
     first_train,
     second_train,
     transfer_minutes,
-    stale_after_minutes=15,
+    stale_after_minutes=15
 ):
-    # Validate transfer time.
     if (
         isinstance(transfer_minutes, bool)
         or not isinstance(transfer_minutes, (int, float))
         or not math.isfinite(transfer_minutes)
         or transfer_minutes < 0
     ):
-        raise ValueError("transfer_minutes must be a non-negative number.")
+        raise ValueError("Invalid transfer_minutes.")
 
     if (
         isinstance(stale_after_minutes, bool)
@@ -58,14 +57,14 @@ def calculate_risk(
         or not math.isfinite(stale_after_minutes)
         or stale_after_minutes < 0
     ):
-        raise ValueError("stale_after_minutes must be a non-negative number.")
+        raise ValueError("Invalid stale_after_minutes.")
 
     if not isinstance(first_train, dict) or not isinstance(second_train, dict):
         return _result(
             "UNCERTAIN",
             transfer_minutes=transfer_minutes,
             message="Invalid train data.",
-            recommendation="Verify both train records.",
+            recommendation="Verify both train records."
         )
 
     first_delay = first_train.get("delay_minutes")
@@ -75,8 +74,8 @@ def calculate_risk(
         return _result(
             "UNCERTAIN",
             transfer_minutes=transfer_minutes,
-            message="Train data is unavailable. Connection risk cannot be verified.",
-            recommendation="Check the train status from an official railway source.",
+            message="Train data is unavailable.",
+            recommendation="Check official railway information."
         )
 
     for delay in (first_delay, second_delay):
@@ -89,7 +88,7 @@ def calculate_risk(
                 "UNCERTAIN",
                 transfer_minutes=transfer_minutes,
                 message="Invalid train delay data.",
-                recommendation="Verify both train delay values.",
+                recommendation="Verify train delay values."
             )
 
     first_update = first_train.get("last_updated")
@@ -100,7 +99,7 @@ def calculate_risk(
             "UNCERTAIN",
             transfer_minutes=transfer_minutes,
             message="Train update timestamps are missing.",
-            recommendation="Verify both train updates before travelling.",
+            recommendation="Verify train updates."
         )
 
     try:
@@ -117,62 +116,52 @@ def calculate_risk(
             "UNCERTAIN",
             transfer_minutes=transfer_minutes,
             message="Invalid train update timestamp.",
-            recommendation="Verify train status manually.",
+            recommendation="Verify train status manually."
         )
 
-    # Future timestamps are not trusted.
     if first_age < -1 or second_age < -1:
         return _result(
             "UNCERTAIN",
             transfer_minutes=transfer_minutes,
             message="Train update timestamp is in the future.",
-            recommendation="Wait for a valid train status update.",
+            recommendation="Wait for a valid update."
         )
 
-    oldest_update_age = max(first_age, second_age)
+    oldest_age = max(first_age, second_age)
 
-    if oldest_update_age > stale_after_minutes:
+    if oldest_age > stale_after_minutes:
         return _result(
             "UNCERTAIN",
             transfer_minutes=transfer_minutes,
-            oldest_update_age_minutes=round(oldest_update_age, 2),
+            oldest_update_age_minutes=round(oldest_age, 2),
             message="Train information is outdated.",
-            recommendation="Wait for a fresh update before relying on this result.",
+            recommendation="Wait for fresh train information."
         )
 
-    # Simplified demo estimate, not an actual ETA prediction.
-    buffer_minutes = (
-        transfer_minutes
-        - first_delay
-        - second_delay
-    )
+    buffer = transfer_minutes - first_delay - second_delay
 
-    if buffer_minutes <= 0:
-        risk_level = "MISSED"
-        risk_score = 95
+    if buffer <= 0:
+        level, score = "MISSED", 95
         recommendation = "Look for an alternative connection."
 
-    elif buffer_minutes <= 10:
-        risk_level = "HIGH"
-        risk_score = 80
+    elif buffer <= 10:
+        level, score = "HIGH", 80
         recommendation = "Connection is risky. Keep an alternative ready."
 
-    elif buffer_minutes <= 25:
-        risk_level = "MEDIUM"
-        risk_score = 55
+    elif buffer <= 25:
+        level, score = "MEDIUM", 55
         recommendation = "Monitor both trains closely."
 
     else:
-        risk_level = "LOW"
-        risk_score = 20
+        level, score = "LOW", 20
         recommendation = "Connection currently appears feasible."
 
     return _result(
-        risk_level=risk_level,
-        risk_score=risk_score,
-        buffer_minutes=buffer_minutes,
+        risk_level=level,
+        risk_score=score,
+        buffer_minutes=buffer,
         transfer_minutes=transfer_minutes,
-        oldest_update_age_minutes=round(oldest_update_age, 2),
-        message=f"Estimated remaining connection buffer: {buffer_minutes} minutes.",
-        recommendation=recommendation,
+        oldest_update_age_minutes=round(oldest_age, 2),
+        message=f"Estimated remaining connection buffer: {buffer} minutes.",
+        recommendation=recommendation
     )

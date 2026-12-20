@@ -1,5 +1,6 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
+
 import {
   RefreshCw,
   Wifi,
@@ -29,7 +30,7 @@ function Home() {
   const requestInProgress = useRef(false);
 
 
-  // Convert current backend response into frontend format.
+  // Map backend analysis to frontend format.
   const mapAnalysis = useCallback((analysis, previous = {}) => {
     const risk = analysis?.risk_level || "UNCERTAIN";
 
@@ -42,12 +43,10 @@ function Home() {
         null,
 
       spareTime:
-        analysis?.buffer_minutes ??
-        null,
+        analysis?.buffer_minutes ?? null,
 
       updateAge:
-        analysis?.oldest_update_age_minutes ??
-        null,
+        analysis?.oldest_update_age_minutes ?? null,
 
       risk,
       status: risk,
@@ -68,13 +67,9 @@ function Home() {
   }, []);
 
 
-  // Map create-trip and check-trip API responses.
+  // Apply create-trip, check-trip and monitoring responses.
   const applyResponse = useCallback((data) => {
-    if (
-      !data?.first_train ||
-      !data?.second_train ||
-      !data?.connection_analysis
-    ) {
+    if (!data?.first_train || !data?.second_train || !data?.connection_analysis) {
       throw new Error("Invalid response received from backend.");
     }
 
@@ -87,25 +82,25 @@ function Home() {
     const nextResult = mapAnalysis(analysis, {
       train1: {
         number: first.train_number,
-        name: first.train_name,
+        name: first.name || "Unknown Train",
         delay: first.delay_minutes
       },
 
       train2: {
         number: second.train_number,
-        name: second.train_name,
+        name: second.name || "Unknown Train",
         delay: second.delay_minutes
       },
 
       station:
         trip.interchange_station ||
         trip.station ||
-        result?.station ||
         "N/A",
 
       arrivalTime: "N/A",
 
       departureTime:
+        second.departure ||
         second.scheduled_departure ||
         second.departure_time ||
         "N/A",
@@ -116,6 +111,18 @@ function Home() {
 
     setResult(nextResult);
 
+    // IMPORTANT: Read alternatives from backend response.
+    const receivedAlternatives =
+      analysis?.alternative_trains ??
+      data.alternative_trains ??
+      [];
+
+    setAlternatives(
+      Array.isArray(receivedAlternatives)
+        ? receivedAlternatives
+        : []
+    );
+
     const newTripId =
       trip.id ||
       trip.trip_id ||
@@ -125,17 +132,12 @@ function Home() {
       setTripId(newTripId);
     }
 
-    // No alternative-train API is currently implemented.
-    setAlternatives([]);
+    setLastChecked(new Date().toLocaleTimeString());
 
-    setLastChecked(
-      new Date().toLocaleTimeString()
-    );
-
-  }, [mapAnalysis, result?.station]);
+  }, [mapAnalysis]);
 
 
-  // Create a new trip.
+  // Create a new journey.
   const createTrip = async (form) => {
     if (requestInProgress.current) return;
 
@@ -148,11 +150,8 @@ function Home() {
       const data = await api.createTrip({
         first_train: String(form.train1),
         second_train: String(form.train2),
-
         interchange_station: form.station,
-
         transfer_minutes: Number(form.transferTime),
-
         email: form.email || null
       });
 
@@ -160,8 +159,7 @@ function Home() {
 
     } catch (e) {
       setError(
-        e.message ||
-        "Unable to create journey. Check backend connection."
+        e.message || "Unable to create journey. Check backend connection."
       );
 
     } finally {
@@ -185,14 +183,13 @@ function Home() {
       setError("");
 
     } catch (e) {
-      setError(
-        e.message || "Unable to check journey."
-      );
+      setError(e.message || "Unable to check journey.");
 
     } finally {
       requestInProgress.current = false;
       setChecking(false);
     }
+
   }, [tripId, applyResponse]);
 
 
@@ -217,10 +214,7 @@ function Home() {
 
     checkHealth();
 
-    const timer = setInterval(
-      checkHealth,
-      15000
-    );
+    const timer = setInterval(checkHealth, 15000);
 
     return () => {
       mounted = false;
@@ -230,8 +224,7 @@ function Home() {
   }, []);
 
 
-  // Poll saved analysis from backend.
-  // This reads the analysis updated by the backend monitor.
+  // Poll latest backend analysis and alternatives.
   useEffect(() => {
     if (!tripId) return;
 
@@ -248,11 +241,21 @@ function Home() {
         setResult(previous => {
           if (!previous) return previous;
 
-          return mapAnalysis(
-            data.analysis,
-            previous
-          );
+          return mapAnalysis(data.analysis, previous);
         });
+
+        const receivedAlternatives =
+          data.analysis?.alternative_trains ??
+          data.alternative_trains ??
+          [];
+
+        setAlternatives(
+          Array.isArray(receivedAlternatives)
+            ? receivedAlternatives
+            : []
+        );
+
+        setLastChecked(new Date().toLocaleTimeString());
 
       } catch (e) {
         if (mounted) {
@@ -263,10 +266,7 @@ function Home() {
       }
     };
 
-    const timer = setInterval(
-      pollStatus,
-      60000
-    );
+    const timer = setInterval(pollStatus, 60000);
 
     return () => {
       mounted = false;
@@ -292,9 +292,7 @@ function Home() {
       <div className="system-strip">
 
         <span className={
-          apiOnline
-            ? "system-online"
-            : "system-offline"
+          apiOnline ? "system-online" : "system-offline"
         }>
           {apiOnline
             ? <Wifi size={14} />
@@ -355,9 +353,7 @@ function Home() {
 
       <div className="bottom-grid">
 
-        <ConnectionTimeline
-          result={result}
-        />
+        <ConnectionTimeline result={result} />
 
         <AlternateTrains
           trains={alternatives}
